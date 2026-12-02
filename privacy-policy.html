@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Privacy Policy | BudgetBuddy</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #eef1f7; --card: #fbfcfe; --text: #1f2937; --muted: #6b7280;
+      --border: #d9dee8; --shadow: 0 4px 14px rgba(30,41,59,.08);
+    }
+    [data-theme="dark"] {
+      --bg: #0f172a; --card: #1e293b; --text: #e5e7eb; --muted: #94a3b8;
+      --border: #334155; --shadow: 0 4px 14px rgba(0,0,0,.35);
+    }
+    body { font-family: 'Poppins', system-ui, sans-serif; background: var(--bg); color: var(--text); max-width: 720px; margin: 0 auto; padding: 24px 16px; }
+    header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+    h1 { font-size: 1.6rem; margin: 0; }
+    h1 span, .footer-brand span { background: linear-gradient(90deg, #6366f1, #a855f7); -webkit-background-clip: text; background-clip: text; color: transparent; }
+    header a, .site-footer a:not(.footer-brand) { color: var(--muted); }
+    main { background: var(--card); padding: 22px; border-radius: 14px; box-shadow: var(--shadow); }
+    h2 { margin: 22px 0 8px; font-size: 1.15rem; }
+    h2:first-of-type { margin-top: 18px; }
+    p, li { line-height: 1.7; }
+    .updated { color: var(--muted); font-size: .9rem; }
+    .site-footer { margin-top: 28px; padding-top: 16px; border-top: 1px solid var(--border); text-align: center; color: var(--muted); font-size: .85rem; }
+    .footer-brand { color: var(--text); font-weight: 700; font-size: 1rem; text-decoration: none; }
+    .site-footer p { margin: 8px 0; }
+    @media (max-width: 480px) { main { padding: 18px; } }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>💰 <span>Privacy Policy</span></h1>
+    <a href="index.html">Back to BudgetBuddy</a>
+  </header>
+  <main>
+    <p class="updated">Last updated: December 2, 2026</p>
+    <p>This policy explains how BudgetBuddy handles information when you use this app.</p>
+
+    <h2>Information stored on your device</h2>
+    <p>Your transactions (amount, type, category, and date) and theme preference are stored in your browser's local storage. The app does not upload this information to a BudgetBuddy server. Anyone with access to your browser profile or device may be able to access it; local storage is not encrypted.</p>
+
+    <h2>CSV files</h2>
+    <p>When you import a CSV, the app reads it in your browser and adds valid transactions to local storage. Export creates a CSV file on your device. CSV data is not sent to BudgetBuddy by these features.</p>
+
+    <h2>Third-party services</h2>
+    <p>The app loads its typeface from Google Fonts. When the font is requested, Google may receive technical information such as your IP address, browser details, and the requested font resource. This is separate from your transaction data. See <a href="https://policies.google.com/privacy">Google's Privacy Policy</a> for information about Google's handling of data.</p>
+
+    <h2>Retention and your choices</h2>
+    <p>Your data remains in your browser until you delete transactions in BudgetBuddy or clear this site's browser data. Export a CSV first if you want to keep a copy. Browser or device backup and sync settings may also affect where locally stored data is retained.</p>
+
+    <h2>Changes and questions</h2>
+    <p>This policy may be updated as the app changes. If you have questions about a hosted copy, contact the person or organization operating it.</p>
+  </main>
+  <footer class="site-footer">
+    <a class="footer-brand" href="index.html">💰 <span>BudgetBuddy</span></a>
+    <p>© 2026 BudgetBuddy. All rights reserved.</p>
+    <a href="index.html">Return to the app</a>
+  </footer>
+</body>
+</html>

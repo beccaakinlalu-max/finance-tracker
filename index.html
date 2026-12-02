@@ -22,18 +22,38 @@
   h1 { font-size: 1.6rem; margin: 0; }
   h1 span { background: linear-gradient(90deg, #6366f1, #a855f7); -webkit-background-clip: text; background-clip: text; color: transparent; }
   form { display: grid; gap: 10px; background: var(--card); padding: 16px; border-radius: 14px; box-shadow: var(--shadow); }
+  .field { display: grid; gap: 4px; }
+  .field label { font-size: .9rem; font-weight: 600; }
   input, select { font: inherit; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg); color: var(--text); }
+  input:focus-visible, select:focus-visible, button:focus-visible, a:focus-visible { outline: 3px solid #6366f1; outline-offset: 2px; }
   button { font: inherit; font-weight: 600; padding: 11px; border: none; border-radius: 10px; color: #fff; background: linear-gradient(90deg, #6366f1, #a855f7); cursor: pointer; transition: transform .15s; }
   button:hover { transform: translateY(-2px); }
+  button:disabled, button:disabled:hover { opacity: .65; cursor: wait; transform: none; }
+  .csv-controls { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+  .form-actions { display: flex; gap: 10px; }
+  .form-actions button { flex: 1; }
+  .filter-controls { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 16px; }
+  .filter-control { display: grid; gap: 6px; }
+  .filter-control label { font-size: .85rem; font-weight: 600; }
+  .csv-help, #csvStatus, #storageStatus { color: var(--muted); font-size: .85rem; }
+  #csvStatus, #storageStatus { min-height: 1.3em; }
   #themeToggle { width: 42px; height: 42px; padding: 0; font-size: 1.2rem; background: var(--card); box-shadow: var(--shadow); border-radius: 50%; }
   #summary { background: var(--card); padding: 14px; border-radius: 14px; margin: 16px 0; font-weight: 600; box-shadow: var(--shadow); }
+  .site-footer { margin-top: 28px; padding-top: 16px; border-top: 1px solid var(--border); text-align: center; color: var(--muted); font-size: .85rem; }
+  .footer-brand { color: var(--text); font-weight: 700; font-size: 1rem; text-decoration: none; }
+  .footer-brand span { background: linear-gradient(90deg, #6366f1, #a855f7); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .site-footer p { margin: 8px 0; }
+  .site-footer a:not(.footer-brand) { color: var(--muted); }
   ul { list-style: none; padding: 0; }
   li { background: var(--card); padding: 12px 14px; border-radius: 12px; margin-bottom: 8px; box-shadow: var(--shadow); border-left: 5px solid var(--muted); }
   li.income { border-left-color: var(--income); }
   li.expense { border-left-color: var(--expense); }
 li { display: flex; justify-content: space-between; align-items: center; }
-.del { background: transparent; color: var(--muted); padding: 4px 10px; box-shadow: none; }
-.del:hover { color: var(--expense); transform: none; }
+  .transaction-label { min-width: 0; overflow-wrap: anywhere; }
+  .transaction-actions { display: flex; flex-shrink: 0; gap: 4px; }
+  .edit, .del { background: transparent; color: var(--muted); padding: 4px 8px; box-shadow: none; }
+  .edit:hover { color: #6366f1; transform: none; }
+  .del:hover { color: var(--expense); transform: none; }
 </style>
 </head>
 <body>
@@ -43,59 +63,289 @@ li { display: flex; justify-content: space-between; align-items: center; }
 </header>
 
   <form id="txForm">
-    <input id="amount" type="number" inputmode="decimal" placeholder="Amount (₦)" required>
-    <select id="type">
-      <option value="expense">Expense</option>
-      <option value="income">Income</option>
-    </select>
-    <input id="category" type="text" placeholder="Category (e.g. Food)" required>
-    <button type="submit">Add</button>
+    <div class="field">
+      <label for="amount">Amount (₦)</label>
+      <input id="amount" type="number" inputmode="decimal" step="0.01" placeholder="e.g. 2500.00" required>
+    </div>
+    <div class="field">
+      <label for="type">Type</label>
+      <select id="type">
+        <option value="expense">Expense</option>
+        <option value="income">Income</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="category">Category</label>
+      <input id="category" type="text" placeholder="e.g. Food" required>
+    </div>
+    <div class="field">
+      <label for="date">Date</label>
+      <input id="date" type="date" required>
+    </div>
+    <div class="form-actions">
+      <button id="submitButton" type="submit">Add</button>
+      <button id="cancelEdit" type="button" hidden>Cancel</button>
+    </div>
   </form>
+  <div class="csv-controls">
+    <button id="importButton" type="button">Import CSV</button>
+    <button id="exportButton" type="button">Export CSV</button>
+  </div>
+  <input id="csvFile" type="file" accept=".csv,text/csv" hidden>
+  <p class="csv-help">CSV columns: amount, type, category, date. Imports are added to your existing transactions.</p>
+  <p id="csvStatus" role="status" aria-live="polite"></p>
+  <p id="storageStatus" role="status" aria-live="polite"></p>
+  <div class="filter-controls">
+    <div class="filter-control">
+      <label for="categoryFilter">Category</label>
+      <select id="categoryFilter">
+        <option value="">All categories</option>
+      </select>
+    </div>
+    <div class="filter-control">
+      <label for="monthFilter">Month</label>
+      <select id="monthFilter">
+        <option value="">All months</option>
+      </select>
+    </div>
+  </div>
 <p id="summary"></p>
   <ul id="list"></ul>
+  <footer class="site-footer">
+    <a class="footer-brand" href="index.html">💰 <span>BudgetBuddy</span></a>
+    <p>© 2026 BudgetBuddy. All rights reserved.</p>
+    <a href="privacy-policy.html">Privacy policy</a>
+  </footer>
 <script>
   const form = document.getElementById('txForm');
   const list = document.getElementById('list');
 const summary = document.getElementById('summary'); 
 const toggle = document.getElementById('themeToggle');
+const amountInput = document.getElementById('amount');
+const dateInput = document.getElementById('date');
+const csvFile = document.getElementById('csvFile');
+const csvStatus = document.getElementById('csvStatus');
+const storageStatus = document.getElementById('storageStatus');
+const categoryFilter = document.getElementById('categoryFilter');
+const monthFilter = document.getElementById('monthFilter');
+const categoryInput = document.getElementById('category');
+const addButton = document.getElementById('submitButton');
+const cancelEditButton = document.getElementById('cancelEdit');
+const STORAGE_VERSION = 1;
+const STORAGE_KEY = 'transactions';
+const ADD_COOLDOWN_MS = 500;
+let storageReady = true;
+let transactions = [];
+let lastAddAt = 0;
+let editingTransaction = null;
+function today() {
+  const now = new Date();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  return now.getFullYear() + '-' + month + '-' + day;
+}
+dateInput.value = today();
 function applyTheme(t) {
   document.documentElement.setAttribute('data-theme', t);
   toggle.textContent = t === 'dark' ? '☀️' : '🌙';
 }
 let theme = 'dark';
-try { theme = localStorage.getItem('theme') || 'dark'; } catch (e) {}
+try { theme = localStorage.getItem('theme') || 'dark'; } catch (e) {
+  storageReady = false;
+  storageStatus.textContent = 'Browser storage is unavailable. Changes will only last in this tab; export CSV to keep a copy.';
+}
 applyTheme(theme);
 toggle.addEventListener('click', function () {
   theme = theme === 'dark' ? 'light' : 'dark';
   applyTheme(theme);
-  try { localStorage.setItem('theme', theme); } catch (e) {}
+  try { localStorage.setItem('theme', theme); } catch (e) {
+    storageReady = false;
+    storageStatus.textContent = 'Browser storage is unavailable. Changes will only last in this tab; export CSV to keep a copy.';
+  }
 });
-  let transactions = JSON.parse(localStorage.getItem('transactions')) || [];
 
-  function save() {
-    localStorage.setItem('transactions', JSON.stringify(transactions));
+  function save(nextTransactions) {
+    if (!storageReady) return false;
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        version: STORAGE_VERSION,
+        transactions: nextTransactions
+      }));
+      storageStatus.textContent = '';
+      return true;
+    } catch (e) {
+      storageReady = false;
+      storageStatus.textContent = 'Could not save transactions. Changes are only in this tab; export CSV to keep a copy.';
+      return false;
+    }
+  }
+
+  function validStoredTransactions(value) {
+    return Array.isArray(value) && value.every(function (transaction) {
+      return transaction && typeof transaction === 'object' &&
+        Number.isSafeInteger(transaction.id) &&
+        Number.isSafeInteger(transaction.kobo) && transaction.kobo > 0 &&
+        (transaction.type === 'income' || transaction.type === 'expense') &&
+        typeof transaction.category === 'string' &&
+        (transaction.date === undefined || transaction.date === '' || validDate(transaction.date));
+    });
+  }
+
+  function createTransactionId() {
+    const usedIds = new Set(transactions.map(function (transaction) { return transaction.id; }));
+    let id = Date.now();
+    while (usedIds.has(id)) id++;
+    return id;
+  }
+
+  function loadTransactions() {
+    let saved;
+    try {
+      saved = localStorage.getItem(STORAGE_KEY);
+    } catch (e) {
+      storageReady = false;
+      storageStatus.textContent = 'Browser storage is unavailable. Changes will only last in this tab; export CSV to keep a copy.';
+      return;
+    }
+    if (!saved) return;
+
+    let parsed;
+    try {
+      parsed = JSON.parse(saved);
+    } catch (e) {
+      storageReady = false;
+      storageStatus.textContent = 'Saved transactions could not be read. New changes stay in this tab; storage is untouched. Export CSV to keep a copy.';
+      return;
+    }
+
+    const isLegacyData = Array.isArray(parsed);
+    if (isLegacyData) {
+      transactions = parsed;
+    } else if (parsed && parsed.version === STORAGE_VERSION) {
+      transactions = parsed.transactions;
+    } else {
+      storageReady = false;
+      storageStatus.textContent = 'Saved data has an unsupported version. New changes stay in this tab; storage is untouched. Export CSV to keep a copy.';
+      return;
+    }
+
+    if (!validStoredTransactions(transactions)) {
+      transactions = [];
+      storageReady = false;
+      storageStatus.textContent = 'Saved transactions have an invalid format. New changes stay in this tab; storage is untouched. Export CSV to keep a copy.';
+      return;
+    }
+    if (isLegacyData) save(transactions);
+  }
+
+  loadTransactions();
+
+  function resetTransactionForm() {
+    editingTransaction = null;
+    form.reset();
+    dateInput.value = today();
+    categoryInput.setCustomValidity('');
+    addButton.textContent = 'Add';
+    cancelEditButton.hidden = true;
+  }
+
+  function updateCategoryFilter() {
+    const selectedCategory = categoryFilter.value;
+    while (categoryFilter.firstChild) categoryFilter.removeChild(categoryFilter.firstChild);
+    const allOption = document.createElement('option');
+    allOption.value = '';
+    allOption.textContent = 'All categories';
+    categoryFilter.appendChild(allOption);
+
+    const categories = Array.from(new Set(transactions.map(function (transaction) {
+      return transaction.category;
+    }).filter(function (category) {
+      return category.trim() !== '';
+    }))).sort(function (a, b) { return a.localeCompare(b); });
+    categories.forEach(function (category) {
+      const option = document.createElement('option');
+      option.value = category;
+      option.textContent = category;
+      categoryFilter.appendChild(option);
+    });
+    categoryFilter.value = categories.indexOf(selectedCategory) !== -1 ? selectedCategory : '';
+  }
+
+  function updateMonthFilter() {
+    const selectedMonth = monthFilter.value;
+    while (monthFilter.firstChild) monthFilter.removeChild(monthFilter.firstChild);
+    const allOption = document.createElement('option');
+    allOption.value = '';
+    allOption.textContent = 'All months';
+    monthFilter.appendChild(allOption);
+
+    const months = Array.from(new Set(transactions.map(function (transaction) {
+      return transaction.date ? transaction.date.slice(0, 7) : '';
+    }).filter(Boolean))).sort().reverse();
+    months.forEach(function (month) {
+      const parts = month.split('-');
+      const label = new Date(Number(parts[0]), Number(parts[1]) - 1, 1)
+        .toLocaleDateString(undefined, { year: 'numeric', month: 'long' });
+      const option = document.createElement('option');
+      option.value = month;
+      option.textContent = label;
+      monthFilter.appendChild(option);
+    });
+    monthFilter.value = months.indexOf(selectedMonth) !== -1 ? selectedMonth : '';
   }
 
   
     function show() {
+  updateCategoryFilter();
+  updateMonthFilter();
+  const visibleTransactions = transactions.filter(function (transaction) {
+    return (!categoryFilter.value || transaction.category === categoryFilter.value) &&
+      (!monthFilter.value || (transaction.date && transaction.date.slice(0, 7) === monthFilter.value));
+  });
   list.innerHTML = '';
   let income = 0, expense = 0;
-  transactions.forEach(function (t) {
+  visibleTransactions.forEach(function (t) {
     if (t.type === 'income') income += t.kobo;
     else expense += t.kobo;
     const li = document.createElement('li');
   li.className = t.type;
-    li.textContent = t.type + ': ₦' + (t.kobo / 100).toLocaleString() + ' - ' + t.category;
+    const label = document.createElement('span');
+    label.className = 'transaction-label';
+    label.textContent = t.type + ': ₦' + (t.kobo / 100).toLocaleString() + ' - ' + t.category + (t.date ? ' · ' + t.date : '');
+    const actions = document.createElement('div');
+    actions.className = 'transaction-actions';
+    const edit = document.createElement('button');
+    edit.type = 'button';
+    edit.textContent = 'Edit';
+    edit.className = 'edit';
+    edit.setAttribute('aria-label', 'Edit ' + t.category);
+    edit.addEventListener('click', function () {
+      editingTransaction = t;
+      document.getElementById('amount').value = (t.kobo / 100).toFixed(2);
+      document.getElementById('type').value = t.type;
+      categoryInput.value = t.category;
+      dateInput.value = t.date || today();
+      categoryInput.setCustomValidity('');
+      addButton.textContent = 'Save changes';
+      cancelEditButton.hidden = false;
+      document.getElementById('amount').focus();
+    });
     const del = document.createElement('button');
+del.type = 'button';
 del.textContent = '✕';
 del.className = 'del';
-del.setAttribute('aria-label', 'Delete');
+del.setAttribute('aria-label', 'Delete ' + t.category);
 del.addEventListener('click', function () {
-  transactions = transactions.filter(function (x) { return x.id !== t.id; });
-  save();
+  const updatedTransactions = transactions.filter(function (x) { return x !== t; });
+  if (editingTransaction === t) resetTransactionForm();
+  transactions = updatedTransactions;
+  save(updatedTransactions);
   show();
 });
-li.appendChild(del);
+actions.appendChild(edit);
+actions.appendChild(del);
+li.appendChild(label);
+li.appendChild(actions);
 list.appendChild(li);
   });
   const fmt = function (k) { return '₦' + (k / 100).toLocaleString(); };
@@ -105,19 +355,231 @@ list.appendChild(li);
 }
   
 
+  categoryInput.addEventListener('input', function () {
+    categoryInput.setCustomValidity('');
+  });
+  amountInput.addEventListener('input', function () {
+    amountInput.setCustomValidity('');
+  });
+  categoryFilter.addEventListener('change', show);
+  monthFilter.addEventListener('change', show);
+  cancelEditButton.addEventListener('click', resetTransactionForm);
+
   form.addEventListener('submit', function (e) {
     e.preventDefault();
-    const amount = parseFloat(document.getElementById('amount').value);
-    if (!(amount > 0)) return;
-    transactions.push({
-      id: Date.now(),
-      kobo: Math.round(amount * 100),
-      type: document.getElementById('type').value,
-      category: document.getElementById('category').value.trim()
-    });
-    save();
+    const now = Date.now();
+    if (now - lastAddAt < ADD_COOLDOWN_MS) return;
+    const kobo = amountToKobo(amountInput.value);
+    if (kobo === null) {
+      amountInput.setCustomValidity('Enter a positive amount with no more than two decimal places.');
+      amountInput.reportValidity();
+      return;
+    }
+    const category = categoryInput.value.trim();
+    if (!category) {
+      categoryInput.setCustomValidity('Category cannot be blank.');
+      categoryInput.reportValidity();
+      return;
+    }
+    lastAddAt = now;
+    addButton.disabled = true;
+    window.setTimeout(function () {
+      addButton.disabled = false;
+    }, ADD_COOLDOWN_MS);
+    const updatedTransactions = editingTransaction
+      ? transactions.map(function (transaction) {
+        return transaction === editingTransaction
+          ? {
+            id: transaction.id,
+            kobo: kobo,
+            type: document.getElementById('type').value,
+            category: category,
+            date: dateInput.value || today()
+          }
+          : transaction;
+      })
+      : transactions.concat({
+        id: createTransactionId(),
+        kobo: kobo,
+        type: document.getElementById('type').value,
+        category: category,
+        date: dateInput.value || today()
+      });
+    transactions = updatedTransactions;
+    save(updatedTransactions);
     show();
-    form.reset();
+    resetTransactionForm();
+  });
+
+  function csvEscape(value) {
+    const text = String(value);
+    return /[",\r\n]/.test(text) ? '"' + text.replace(/"/g, '""') + '"' : text;
+  }
+
+  function parseCsv(text) {
+    const rows = [];
+    let row = [];
+    let field = '';
+    let quoted = false;
+    let quoteClosed = false;
+    let line = 1;
+    let rowLine = 1;
+
+    for (let i = 0; i < text.length; i++) {
+      const char = text[i];
+      if (quoted) {
+        if (char === '"') {
+          if (text[i + 1] === '"') {
+            field += '"';
+            i++;
+          } else {
+            quoted = false;
+            quoteClosed = true;
+          }
+        } else {
+          field += char;
+          if (char === '\n') line++;
+          else if (char === '\r' && text[i + 1] !== '\n') line++;
+        }
+      } else if (char === ',' || char === '\n' || char === '\r') {
+        row.push(field);
+        field = '';
+        quoteClosed = false;
+        if (char !== ',') {
+          rows.push({ fields: row, line: rowLine });
+          row = [];
+          if (char === '\r' && text[i + 1] === '\n') i++;
+          line++;
+          rowLine = line;
+        }
+      } else if (char === '"') {
+        if (field !== '' || quoteClosed) throw new Error('Unexpected quote on line ' + line + '.');
+        quoted = true;
+      } else if (quoteClosed) {
+        if (!/\s/.test(char)) throw new Error('Unexpected character after a quoted value on line ' + line + '.');
+      } else {
+        field += char;
+      }
+    }
+
+    if (quoted) throw new Error('Unclosed quoted value starting on line ' + rowLine + '.');
+    if (field !== '' || row.length > 0) {
+      row.push(field);
+      rows.push({ fields: row, line: rowLine });
+    }
+    return rows.filter(function (record) {
+      return record.fields.some(function (value) { return value.trim() !== ''; });
+    });
+  }
+
+  function validDate(value) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+    const date = new Date(value + 'T00:00:00Z');
+    return !Number.isNaN(date.getTime()) &&
+      date.toISOString().slice(0, 10) === value;
+  }
+
+  function amountToKobo(value) {
+    const parts = String(value).trim().match(/^(\d+)(?:\.(\d{1,2}))?$/);
+    if (!parts) return null;
+    const kobo = Number(parts[1]) * 100 + Number((parts[2] || '').padEnd(2, '0'));
+    return Number.isSafeInteger(kobo) && kobo > 0 ? kobo : null;
+  }
+
+  document.getElementById('importButton').addEventListener('click', function () {
+    csvFile.click();
+  });
+
+  csvFile.addEventListener('change', async function () {
+    const file = csvFile.files[0];
+    if (!file) return;
+    try {
+      const records = parseCsv((await file.text()).replace(/^\uFEFF/, ''));
+      if (records.length < 2) throw new Error('The CSV must include a header and at least one transaction.');
+
+      const headers = records[0].fields.map(function (value) { return value.trim().toLowerCase(); });
+      const columns = ['amount', 'type', 'category', 'date'].map(function (name) {
+        return headers.indexOf(name);
+      });
+      if (columns.some(function (index) { return index === -1; })) {
+        throw new Error('Required headers are amount, type, category, and date.');
+      }
+
+      const usedIds = new Set(transactions.map(function (transaction) { return transaction.id; }));
+      let nextId = Date.now();
+      const imported = records.slice(1).map(function (record) {
+        if (record.fields.length !== headers.length) {
+          throw new Error('Expected ' + headers.length + ' columns on line ' + record.line + '.');
+        }
+        const values = columns.map(function (index) { return record.fields[index].trim(); });
+        const kobo = amountToKobo(values[0]);
+        const type = values[1].toLowerCase();
+        if (kobo === null) {
+          throw new Error('Invalid amount on line ' + record.line + '.');
+        }
+        if (type !== 'income' && type !== 'expense') {
+          throw new Error('Type must be income or expense on line ' + record.line + '.');
+        }
+        if (!values[2]) throw new Error('Category is required on line ' + record.line + '.');
+        if (!validDate(values[3])) throw new Error('Use a valid YYYY-MM-DD date on line ' + record.line + '.');
+        while (usedIds.has(nextId)) nextId++;
+        const id = nextId++;
+        usedIds.add(id);
+        return {
+          id: id,
+          kobo: kobo,
+          type: type,
+          category: values[2],
+          date: values[3]
+        };
+      });
+
+      const seenTransactions = new Set(transactions.map(function (transaction) {
+        return JSON.stringify([transaction.type, transaction.kobo, transaction.category, transaction.date || '']);
+      }));
+      let duplicateCount = 0;
+      imported.forEach(function (transaction) {
+        const key = JSON.stringify([transaction.type, transaction.kobo, transaction.category, transaction.date || '']);
+        if (seenTransactions.has(key)) duplicateCount++;
+        seenTransactions.add(key);
+      });
+      if (duplicateCount > 0 && !window.confirm(
+        duplicateCount + ' possible duplicate transaction(s) found. Import them anyway?'
+      )) {
+        csvStatus.textContent = 'Import cancelled. No transactions were added.';
+        return;
+      }
+
+      const updatedTransactions = transactions.concat(imported);
+      transactions = updatedTransactions;
+      save(updatedTransactions);
+      show();
+      csvStatus.textContent = 'Imported ' + imported.length + ' transaction(s).';
+    } catch (error) {
+      csvStatus.textContent = 'Import failed: ' + error.message;
+    } finally {
+      csvFile.value = '';
+    }
+  });
+
+  document.getElementById('exportButton').addEventListener('click', function () {
+    const header = ['amount', 'type', 'category', 'date'];
+    const rows = transactions.map(function (transaction) {
+      return [
+        (transaction.kobo / 100).toFixed(2),
+        transaction.type,
+        transaction.category,
+        transaction.date || ''
+      ].map(csvEscape).join(',');
+    });
+    const csv = [header.join(',')].concat(rows).join('\r\n');
+    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'finance-transactions.csv';
+    link.click();
+    URL.revokeObjectURL(url);
+    csvStatus.textContent = 'Exported ' + transactions.length + ' transaction(s).';
   });
 
   show();
