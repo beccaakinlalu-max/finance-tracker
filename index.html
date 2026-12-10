@@ -30,6 +30,13 @@
   button:hover { transform: translateY(-2px); }
   button:disabled, button:disabled:hover { opacity: .65; cursor: wait; transform: none; }
   .csv-controls { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+  .backup-nudge { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 12px; padding: 14px; background: var(--card); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow); }
+  .backup-nudge[hidden], .undo-bar[hidden] { display: none; }
+  .backup-nudge p { margin: 4px 0 0; color: var(--muted); font-size: .85rem; }
+  .backup-actions { display: flex; flex-shrink: 0; gap: 8px; }
+  .backup-actions button, .undo-bar button { padding: 8px 10px; }
+  .backup-actions .quiet { color: var(--muted); background: transparent; }
+  .undo-bar { position: fixed; left: 50%; bottom: 16px; z-index: 10; display: flex; justify-content: space-between; align-items: center; gap: 12px; width: calc(100% - 32px); max-width: 448px; padding: 10px 14px; background: var(--card); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow); transform: translateX(-50%); }
   .form-actions { display: flex; gap: 10px; }
   .form-actions button { flex: 1; }
   .filter-controls { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 16px; }
@@ -54,6 +61,11 @@ li { display: flex; justify-content: space-between; align-items: center; }
   .edit, .del { background: transparent; color: var(--muted); padding: 4px 8px; box-shadow: none; }
   .edit:hover { color: #6366f1; transform: none; }
   .del:hover { color: var(--expense); transform: none; }
+  @media (max-width: 380px) {
+    .backup-nudge { align-items: flex-start; flex-direction: column; }
+    .backup-actions { width: 100%; }
+    .backup-actions button { flex: 1; }
+  }
 </style>
 </head>
 <body>
@@ -93,6 +105,16 @@ li { display: flex; justify-content: space-between; align-items: center; }
   </div>
   <input id="csvFile" type="file" accept=".csv,text/csv" hidden>
   <p class="csv-help">CSV columns: amount, type, category, date. Imports are added to your existing transactions.</p>
+  <section id="backupNudge" class="backup-nudge" aria-label="Data backup reminder" hidden>
+    <div>
+      <strong>Keep a copy of your transactions</strong>
+      <p>Your data is stored in this browser. Download a CSV backup to keep a copy.</p>
+    </div>
+    <div class="backup-actions">
+      <button id="backupNowButton" type="button">Back up now</button>
+      <button id="backupLaterButton" class="quiet" type="button">Later</button>
+    </div>
+  </section>
   <p id="csvStatus" role="status" aria-live="polite"></p>
   <p id="storageStatus" role="status" aria-live="polite"></p>
   <div class="filter-controls">
@@ -111,6 +133,10 @@ li { display: flex; justify-content: space-between; align-items: center; }
   </div>
 <p id="summary"></p>
   <ul id="list"></ul>
+<div id="undoBar" class="undo-bar" role="status" aria-live="polite" hidden>
+  <span id="undoMessage"></span>
+  <button id="undoButton" type="button">Undo</button>
+</div>
   <footer class="site-footer">
     <a class="footer-brand" href="index.html">💰 <span>BudgetBuddy</span></a>
     <p>© 2026 BudgetBuddy. All rights reserved.</p>
@@ -126,6 +152,9 @@ const dateInput = document.getElementById('date');
 const csvFile = document.getElementById('csvFile');
 const csvStatus = document.getElementById('csvStatus');
 const storageStatus = document.getElementById('storageStatus');
+const backupNudge = document.getElementById('backupNudge');
+const undoBar = document.getElementById('undoBar');
+const undoMessage = document.getElementById('undoMessage');
 const categoryFilter = document.getElementById('categoryFilter');
 const monthFilter = document.getElementById('monthFilter');
 const categoryInput = document.getElementById('category');
@@ -134,10 +163,26 @@ const cancelEditButton = document.getElementById('cancelEdit');
 const STORAGE_VERSION = 1;
 const STORAGE_KEY = 'transactions';
 const ADD_COOLDOWN_MS = 500;
+const BACKUP_REMINDER_INTERVAL_MS = 30 * 24 * 60 * 60 * 1000;
+const BACKUP_SNOOZE_MS = 7 * 24 * 60 * 60 * 1000;
+const DELETE_UNDO_MS = 5000;
 let storageReady = true;
 let transactions = [];
 let lastAddAt = 0;
 let editingTransaction = null;
+let lastBackupAt = 0;
+let backupReminderSnoozedUntil = 0;
+let pendingDeletion = null;
+let undoTimer = null;
+try {
+  const savedBackupAt = Number(localStorage.getItem('lastCsvBackupAt'));
+  const savedSnoozeUntil = Number(localStorage.getItem('backupReminderSnoozedUntil'));
+  lastBackupAt = Number.isFinite(savedBackupAt) && savedBackupAt > 0 ? savedBackupAt : 0;
+  backupReminderSnoozedUntil = Number.isFinite(savedSnoozeUntil) && savedSnoozeUntil > 0 ? savedSnoozeUntil : 0;
+} catch (e) {
+  storageReady = false;
+  storageStatus.textContent = 'Browser storage is unavailable. Changes will only last in this tab; export CSV to keep a copy.';
+}
 function today() {
   const now = new Date();
   const month = String(now.getMonth() + 1).padStart(2, '0');
@@ -294,10 +339,16 @@ toggle.addEventListener('click', function () {
     monthFilter.value = months.indexOf(selectedMonth) !== -1 ? selectedMonth : '';
   }
 
+  function updateBackupNudge() {
+    const backupIsDue = !lastBackupAt || Date.now() - lastBackupAt >= BACKUP_REMINDER_INTERVAL_MS;
+    backupNudge.hidden = transactions.length === 0 || !backupIsDue || Date.now() < backupReminderSnoozedUntil;
+  }
+
   
     function show() {
   updateCategoryFilter();
   updateMonthFilter();
+  updateBackupNudge();
   const visibleTransactions = transactions.filter(function (transaction) {
     return (!categoryFilter.value || transaction.category === categoryFilter.value) &&
       (!monthFilter.value || (transaction.date && transaction.date.slice(0, 7) === monthFilter.value));
@@ -336,10 +387,21 @@ del.textContent = '✕';
 del.className = 'del';
 del.setAttribute('aria-label', 'Delete ' + t.category);
 del.addEventListener('click', function () {
+  if (undoTimer !== null) window.clearTimeout(undoTimer);
+  const deletedIndex = transactions.indexOf(t);
+  if (deletedIndex === -1) return;
   const updatedTransactions = transactions.filter(function (x) { return x !== t; });
   if (editingTransaction === t) resetTransactionForm();
   transactions = updatedTransactions;
   save(updatedTransactions);
+  pendingDeletion = { transaction: t, index: deletedIndex };
+  undoMessage.textContent = 'Deleted ' + t.category + '.';
+  undoBar.hidden = false;
+  undoTimer = window.setTimeout(function () {
+    pendingDeletion = null;
+    undoBar.hidden = true;
+    undoTimer = null;
+  }, DELETE_UNDO_MS);
   show();
 });
 actions.appendChild(edit);
@@ -364,6 +426,32 @@ list.appendChild(li);
   categoryFilter.addEventListener('change', show);
   monthFilter.addEventListener('change', show);
   cancelEditButton.addEventListener('click', resetTransactionForm);
+  document.getElementById('undoButton').addEventListener('click', function () {
+    if (!pendingDeletion) return;
+    if (undoTimer !== null) window.clearTimeout(undoTimer);
+    const updatedTransactions = transactions.slice();
+    updatedTransactions.splice(
+      Math.min(pendingDeletion.index, updatedTransactions.length),
+      0,
+      pendingDeletion.transaction
+    );
+    transactions = updatedTransactions;
+    save(updatedTransactions);
+    pendingDeletion = null;
+    undoBar.hidden = true;
+    undoTimer = null;
+    show();
+  });
+
+  document.getElementById('backupLaterButton').addEventListener('click', function () {
+    backupReminderSnoozedUntil = Date.now() + BACKUP_SNOOZE_MS;
+    try {
+      localStorage.setItem('backupReminderSnoozedUntil', String(backupReminderSnoozedUntil));
+    } catch (e) {
+      csvStatus.textContent = 'Reminder dismissed for this session, but the preference could not be saved.';
+    }
+    updateBackupNudge();
+  });
 
   form.addEventListener('submit', function (e) {
     e.preventDefault();
@@ -562,7 +650,7 @@ list.appendChild(li);
     }
   });
 
-  document.getElementById('exportButton').addEventListener('click', function () {
+  function exportTransactions() {
     const header = ['amount', 'type', 'category', 'date'];
     const rows = transactions.map(function (transaction) {
       return [
@@ -579,8 +667,20 @@ list.appendChild(li);
     link.download = 'finance-transactions.csv';
     link.click();
     URL.revokeObjectURL(url);
-    csvStatus.textContent = 'Exported ' + transactions.length + ' transaction(s).';
-  });
+    lastBackupAt = Date.now();
+    backupReminderSnoozedUntil = 0;
+    try {
+      localStorage.setItem('lastCsvBackupAt', String(lastBackupAt));
+      localStorage.removeItem('backupReminderSnoozedUntil');
+      csvStatus.textContent = 'Exported ' + transactions.length + ' transaction(s).';
+    } catch (error) {
+      csvStatus.textContent = 'Export started, but the backup reminder preference could not be saved.';
+    }
+    updateBackupNudge();
+  }
+
+  document.getElementById('exportButton').addEventListener('click', exportTransactions);
+  document.getElementById('backupNowButton').addEventListener('click', exportTransactions);
 
   show();
 </script>
